@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customer Churn Predictor</title>
+<meta name="description" content="Real-time telecom customer churn prediction using logistic regression, running fully in your browser.">
+<style>
+  :root{--bg:#f5f7fb;--card:#fff;--text:#1b2433;--muted:#667085;--line:#e4e8f0;--brand:#4f46e5;--low:#16a34a;--med:#d97706;--high:#dc2626}
+  @media(prefers-color-scheme:dark){:root{--bg:#0f1420;--card:#171d2c;--text:#e8ecf5;--muted:#8d97ad;--line:#27304a}}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  header{padding:32px 20px 8px;max-width:1100px;margin:auto}
+  h1{margin:0 0 6px;font-size:28px}
+  header p{margin:0;color:var(--muted)}
+  .badges{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+  .badge{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;color:var(--muted)}
+  .badge b{color:var(--text)}
+  main{max-width:1100px;margin:20px auto 60px;padding:0 20px;display:grid;grid-template-columns:1.4fr 1fr;gap:20px;align-items:start}
+  @media(max-width:860px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+  label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+  select,input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font-size:14px}
+  button{margin-top:18px;width:100%;padding:12px;border:0;border-radius:10px;background:var(--brand);color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+  .sec{margin:18px 0 10px;font-weight:600;font-size:14px}
+  .gauge{height:14px;border-radius:999px;background:var(--line);overflow:hidden;margin:10px 0}
+  .gauge>div{height:100%;width:0;background:var(--low);transition:width .5s,background .3s}
+  .pct{font-size:44px;font-weight:700;line-height:1}
+  .risk{display:inline-block;padding:3px 12px;border-radius:999px;color:#fff;font-size:13px;font-weight:600;margin-left:8px;vertical-align:middle}
+  .factor{display:flex;justify-content:space-between;font-size:14px;padding:7px 0;border-bottom:1px solid var(--line)}
+  .up{color:var(--high)} .down{color:var(--low)}
+  .hint{color:var(--muted);font-size:13px;margin-top:10px}
+  #err{color:var(--high);margin-top:10px;font-size:14px}
+  footer{max-width:1100px;margin:0 auto 40px;padding:0 20px;color:var(--muted);font-size:13px}
+  footer a{color:var(--brand)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Customer Churn Predictor</h1>
+  <p>Enter a telecom customer's profile and get a real-time churn probability with the key drivers behind it. The model runs entirely in your browser.</p>
+  <div class="badges" id="badges"></div>
+</header>
+<main>
+  <form id="f" class="card" autocomplete="off">
+    <h2>Customer details</h2>
+    <div class="sec">Demographics</div>
+    <div class="grid" id="g-demo"></div>
+    <div class="sec">Account &amp; billing</div>
+    <div class="grid">
+      <div><label>Tenure (months)</label><input type="number" name="Tenure" min="0" max="120" step="1" value="12" required></div>
+      <div><label>Monthly Charges ($)</label><input type="number" name="Monthly Charges" min="0" step="0.05" value="70" required></div>
+      <div><label>Total Charges ($)</label><input type="number" name="Total Charges" min="0" step="0.05" value="840" required></div>
+    </div>
+    <div class="grid" id="g-bill" style="margin-top:14px"></div>
+    <div class="sec">Services</div>
+    <div class="grid" id="g-serv"></div>
+    <p class="hint">Total Charges auto-fills as Tenure × Monthly Charges until you edit it. Choose "No" for add-ons if the customer has no internet.</p>
+    <button type="submit">Predict churn risk</button>
+    <div id="err"></div>
+  </form>
+
+  <section class="card">
+    <h2>Prediction</h2>
+    <div id="empty" class="hint">Fill in the form and press <b>Predict</b>.</div>
+    <div id="res" hidden>
+      <div><span class="pct" id="pct">0%</span><span class="risk" id="risk"></span></div>
+      <div class="gauge"><div id="bar"></div></div>
+      <p id="verdict"></p>
+      <div class="sec">Top factors</div>
+      <div id="factors"></div>
+      <p class="hint">Red = pushes toward churn, green = pushes toward staying (model coefficient × feature value).</p>
+    </div>
+  </section>
+</main>
+<footer>
+  Logistic Regression trained with scikit-learn on the telecom customer churn dataset. The decision threshold is lowered to prioritise recall, because missing a churner costs more than offering a retention discount.
+  <a href="https://github.com/debrajmukherjee12/Telco-Customer-Churn" target="_blank" rel="noopener">View source on GitHub</a>
+</footer>
+
+<script>
+const YN = ["No","Yes"];
+const FIELDS = {
+  demo: [["Senior Citizen",YN],["Partner",YN],["Dependents",YN]],
+  bill: [["Contract",["Month-to-month","One year","Two year"]],
+         ["Payment Method",["Bank transfer (automatic)","Credit card (automatic)","Electronic check","Mailed check"]],
+         ["Paperless Billing",YN]],
+  serv: [["Internet Service",["DSL","Fiber optic","No"]],["Multiple Lines",YN],["Online Security",YN],
+         ["Online Backup",YN],["Device Protection",YN],["Tech Support",YN],["Streaming TV",YN],["Streaming Movies",YN]]
+};
+const BINARY = ["Senior Citizen","Partner","Dependents","Multiple Lines","Online Security","Online Backup",
+                "Device Protection","Tech Support","Streaming TV","Streaming Movies","Paperless Billing"];
+const NUMERIC = ["Monthly Charges","Total Charges","Tenure"];
+
+for (const [k, list] of Object.entries(FIELDS)) {
+  document.getElementById("g-"+k).innerHTML = list.map(([n,opts]) =>
+    `<div><label>${n}</label><select name="${n}">${opts.map(o=>`<option>${o}</option>`).join("")}</select></div>`).join("");
+}
+
+const f = document.getElementById("f");
+let touched = false;
+f.elements["Total Charges"].addEventListener("input", () => touched = true);
+const auto = () => { if (!touched) f.elements["Total Charges"].value = (f.elements["Tenure"].value * f.elements["Monthly Charges"].value).toFixed(2); };
+f.elements["Tenure"].addEventListener("input", auto);
+f.elements["Monthly Charges"].addEventListener("input", auto);
+
+let M = null;
+fetch("model.json").then(r => r.json()).then(m => {
+  M = m;
+  const x = m.metrics;
+  document.getElementById("badges").innerHTML =
+    `<span class="badge">Model: <b>Logistic Regression</b></span>
+     <span class="badge">Recall: <b>${x.recall}</b></span>
+     <span class="badge">Precision: <b>${x.precision}</b></span>
+     <span class="badge">ROC-AUC: <b>${x.roc_auc}</b></span>
+     <span class="badge">Threshold: <b>${m.threshold}</b></span>`;
+}).catch(() => { document.getElementById("err").textContent = "Could not load model.json"; });
+
+// Build the same feature vector as the scikit-learn ColumnTransformer
+function features(d) {
+  const v = {};
+  for (const c of NUMERIC) v["num__" + c] = (d[c] - M.numeric[c].mean) / M.numeric[c].scale;
+  for (const c of BINARY) v["bin__" + c] = d[c] === "Yes" ? 1 : 0;
+  v["net__Internet Service_DSL"] = d["Internet Service"] === "DSL" ? 1 : 0;
+  v["net__Internet Service_Fiber optic"] = d["Internet Service"] === "Fiber optic" ? 1 : 0;
+  v["contract__Contract"] = ["Month-to-month","One year","Two year"].indexOf(d["Contract"]);
+  for (const p of ["Credit card (automatic)","Electronic check","Mailed check"])
+    v["pay__Payment Method_" + p] = d["Payment Method"] === p ? 1 : 0;
+  return v;
+}
+
+function predict(d) {
+  const v = features(d);
+  let z = M.intercept; const factors = [];
+  for (const [name, w] of Object.entries(M.coef)) {
+    const c = (v[name] ?? 0) * w; z += c;
+    factors.push({ feature: name.split("__")[1].replace("_", " = "), impact: Math.round(c * 1000) / 1000 });
+  }
+  factors.sort((a, b) => Math.abs(b.impact) - Math.abs(a.impact));
+  return { p: 1 / (1 + Math.exp(-z)), factors: factors.filter(x => x.impact !== 0).slice(0, 5) };
+}
+
+f.addEventListener("submit", e => {
+  e.preventDefault();
+  const err = document.getElementById("err"); err.textContent = "";
+  if (!M) { err.textContent = "Model is still loading, try again."; return; }
+  const d = Object.fromEntries(new FormData(f));
+  for (const c of NUMERIC) {
+    d[c] = parseFloat(d[c]);
+    if (!isFinite(d[c]) || d[c] < 0) { err.textContent = `'${c}' must be a non-negative number`; return; }
+  }
+  if (d.Tenure > 120) { err.textContent = "'Tenure' is in months (0-120)"; return; }
+  show(predict(d));
+});
+
+function show({ p, factors }) {
+  const risk = p >= 0.6 ? "High" : p >= M.threshold ? "Medium" : "Low";
+  const col = { Low: "var(--low)", Medium: "var(--med)", High: "var(--high)" }[risk];
+  document.getElementById("empty").hidden = true;
+  document.getElementById("res").hidden = false;
+  document.getElementById("pct").textContent = (p * 100).toFixed(1) + "%";
+  const rk = document.getElementById("risk"); rk.textContent = risk + " risk"; rk.style.background = col;
+  const bar = document.getElementById("bar"); bar.style.width = (p * 100) + "%"; bar.style.background = col;
+  document.getElementById("verdict").textContent = p >= M.threshold
+    ? "Likely to churn. Consider a retention offer (discount, contract upgrade, or proactive support call)."
+    : "Unlikely to churn at the current threshold.";
+  document.getElementById("factors").innerHTML = factors.map(x =>
+    `<div class="factor"><span>${x.feature}</span><span class="${x.impact > 0 ? "up" : "down"}">${x.impact > 0 ? "+" : ""}${x.impact}</span></div>`).join("");
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+{
+ "threshold": 0.3,
+ "intercept": -3.441718197903179,
+ "coef": {
+  "num__Monthly Charges": -0.724723487993051,
+  "num__Total Charges": 0.5977077994545862,
+  "num__Tenure": -1.294345752044758,
+  "bin__Senior Citizen": 0.1673144884320387,
+  "bin__Partner": 0.053185024560206275,
+  "bin__Dependents": -0.16358303493485457,
+  "bin__Multiple Lines": 0.3408718580245897,
+  "bin__Online Security": -0.3283249936937267,
+  "bin__Online Backup": -0.06260654151963772,
+  "bin__Device Protection": 0.08821463522573272,
+  "bin__Tech Support": -0.24525917527795524,
+  "bin__Streaming TV": 0.41131850199771647,
+  "bin__Streaming Movies": 0.5165924891276041,
+  "bin__Paperless Billing": 0.337715259612982,
+  "net__Internet Service_DSL": 1.344469661081442,
+  "net__Internet Service_Fiber optic": 2.626562651204828,
+  "contract__Contract": -0.7074907088548315,
+  "pay__Payment Method_Credit card (automatic)": -0.08780649618457864,
+  "pay__Payment Method_Electronic check": 0.3267231000642844,
+  "pay__Payment Method_Mailed check": -0.044345542819380884
+ },
+ "numeric": {
+  "Monthly Charges": {
+   "mean": 64.86425275115373,
+   "scale": 30.086653726010134,
+   "median": 70.525
+  },
+  "Total Charges": {
+   "mean": 2289.5920305289314,
+   "scale": 2261.2447837738646,
+   "median": 1410.8
+  },
+  "Tenure": {
+   "mean": 32.373091941782036,
+   "scale": 24.422371131887495,
+   "median": 29.0
+  }
+ },
+ "metrics": {
+  "accuracy": 0.777,
+  "recall": 0.802,
+  "precision": 0.555,
+  "roc_auc": 0.862,
+  "n_train": 5634,
+  "n_test": 1409
+ }
+}
